@@ -17,6 +17,7 @@ from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 APP_NAMES = ("Claude 安全助手", "claude-safe-client")
 STATE_FILES = ("license-session.json", "local-proxy.json", "claude-env", "settings.json")
+PROXY_SCHEMES = {"socks5", "socks5h", "socks5+tls", "socks5h+tls"}
 
 
 class ConfigurationError(ValueError):
@@ -38,8 +39,12 @@ def normalize_proxy_url(value: str) -> str:
         raise ConfigurationError("静态 SOCKS5 地址不能包含空格或换行。")
 
     parsed = urlsplit(value)
-    if parsed.scheme.lower() not in {"socks5", "socks5h"}:
-        raise ConfigurationError("静态 SOCKS5 地址必须以 socks5:// 或 socks5h:// 开头。")
+    scheme = parsed.scheme.lower()
+    if scheme not in PROXY_SCHEMES:
+        raise ConfigurationError(
+            "静态 SOCKS5 地址必须以 socks5://、socks5h://、socks5+tls:// "
+            "或 socks5h+tls:// 开头。"
+        )
     try:
         port = parsed.port
     except ValueError as error:
@@ -58,7 +63,7 @@ def normalize_proxy_url(value: str) -> str:
     hostname = parsed.hostname
     if ":" in hostname and not hostname.startswith("["):
         hostname = f"[{hostname}]"
-    return urlunsplit((parsed.scheme.lower(), f"{credentials}{hostname}:{port}", "", "", ""))
+    return urlunsplit((scheme, f"{credentials}{hostname}:{port}", "", "", ""))
 
 
 def candidate_app_dirs() -> list[Path]:
